@@ -6,6 +6,7 @@
 
 #include "fields2cover/types/Field.h"
 #include <regex>
+#include <cctype>
 
 namespace f2c::types {
 
@@ -190,7 +191,15 @@ std::vector<std::pair<std::string, std::vector<Point>>>
 }
 
 std::string Field::getUTMZone(const std::string& coord_sys) {
-  return getUTMCoordSystem(coord_sys).substr(0, 2);
+  // Extract the 1-2 digit UTM zone number from the coord_sys string
+  // Handles formats like "UTM:5N", "UTM: 10N", "UTM 42N datum:WGS84"
+  // Regex: Match "UTM" followed by any non-digits, then capture 1-2 digits
+  std::smatch match;
+  if (std::regex_search(coord_sys, match,
+        std::regex("UTM[^0-9]*(\\d{1,2})"))) {
+    return match.str(1);
+  }
+  return "";
 }
 
 std::string Field::getUTMZone() const {
@@ -198,14 +207,22 @@ std::string Field::getUTMZone() const {
 }
 
 std::string Field::getUTMHemisphere(const std::string& coord_sys) {
-  std::string hemisphere {getUTMCoordSystem(coord_sys).substr(2, 1)};
-  if (hemisphere == "n" || hemisphere == "N") {
-    return "+north";
-  } else if (hemisphere == "s" || hemisphere == "S") {
-    return "+south";
-  } else {
-    return "";
+  // Extract the hemisphere letter (N/S) after the zone digits
+  // Handles formats like "UTM:5N", "UTM: 10N", "UTM 42N datum:WGS84"
+  // Regex: Match "UTM" + non-digits + 1-2 digits + optional whitespace + capture N/S letter
+  std::smatch match;
+  if (std::regex_search(coord_sys, match,
+        std::regex("UTM[^0-9]*\\d{1,2}\\s*([NSns])"))) {
+    std::string hemisphere = match.str(1);
+    // Convert to lowercase for case-insensitive comparison
+    hemisphere[0] = std::tolower(static_cast<unsigned char>(hemisphere[0]));
+    if (hemisphere == "n") {
+      return "+north";
+    } else if (hemisphere == "s") {
+      return "+south";
+    }
   }
+  return "";
 }
 
 std::string Field::getUTMHemisphere() const {
@@ -213,4 +230,3 @@ std::string Field::getUTMHemisphere() const {
 }
 
 }  // namespace f2c::types
-
