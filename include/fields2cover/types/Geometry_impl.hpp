@@ -11,6 +11,7 @@
 #include <gdal/cpl_conv.h>
 #include <geos_c.h>
 #include <memory>
+#include <stdexcept>
 #include <vector>
 #include <string>
 
@@ -285,6 +286,10 @@ inline To Geometry<T, R>::downCast(From *f) const {
 template <class T, OGRwkbGeometryType R>
 template<typename RetType>
 RetType Geometry<T, R>::destroyResGeom(OGRGeometry* g) {
+  if (!g) {
+    throw std::runtime_error(
+        "OGR geometry operation returned null (input geometry may be invalid)");
+  }
   RetType res(g);
   OGRGeometryFactory::destroyGeometry(g);
   return res;
@@ -311,6 +316,12 @@ OGRGeometry* Geometry<T, R>::OGRBuffer(double dfDist, int side) const {
         hBufParams, side >= 0 ? dfDist : -dfDist);
     GEOSGeom_destroy_r(hGEOSCtxt, hGeosGeom);
     GEOSBufferParams_destroy_r(hGEOSCtxt, hBufParams);
+
+    if (!hGeosProduct) {
+      OGRGeometry::freeGEOSContext(hGEOSCtxt);
+      throw std::runtime_error(
+          "GEOS buffer operation failed (input geometry may be invalid)");
+    }
 
     poOGRProduct = buildGeometryFromGEOS(hGEOSCtxt, hGeosProduct,
         this->data_.get(), nullptr);
